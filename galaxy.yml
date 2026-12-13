@@ -1,0 +1,36 @@
+namespace: akamai_ddi
+name: omniddi
+version: 0.1.0
+readme: README.md
+authors:
+  - Akamai-DDI OmniDDI Team
+description: Automate OmniDDI DNS, DHCP and IPAM from Ansible playbooks.
+license_file: LICENSE
+tags:
+  - ddi
+  - dns
+  - dhcp
+  - ipam
+  - networking
+dependencies: {}
+repository: https://github.com/Akamai-DDI/ansible-collection-omniddi
+issues: https://github.com/Akamai-DDI/ansible-collection-omniddi/issues
+build_ignore:
+  - .github
+  - .gitignore
+  - GNUmakefile
+  - VERSION
+  - requirements-dev.txt
+  - requirements-test.txt
+  - tests/sanity/generate-ignores.sh
+  - .local
+  - dist
+  - tests/release
+  - "*.tar.gz"
+  - .env*
+  - .venv
+  - "**/__pycache__"
+  - "*.pyc"
+  - "*.pem"
+  - "*.key"
+  - tests/output

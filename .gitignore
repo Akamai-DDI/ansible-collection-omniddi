@@ -1,0 +1,10 @@
+dist/
+tests/output/
+*.tar.gz
+__pycache__/
+*.pyc
+.venv/
+.env*
+*.pem
+*.key
+.local/

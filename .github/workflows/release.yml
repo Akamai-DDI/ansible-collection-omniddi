@@ -1,0 +1,181 @@
+name: Publish pre-release
+run-name: Publish pre-release from VERSION (${{ github.event_name == 'workflow_dispatch' && 'manual' || github.ref_name }})
+
+on:
+  push:
+    branches:
+      - master
+    paths:
+      - VERSION
+      - CHANGELOG.md
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+env:
+  COLLECTION: akamai_ddi-omniddi
+  PYTHON_VERSION: "3.13"
+
+jobs:
+  prepare:
+    name: Plan from VERSION
+    if: github.ref == 'refs/heads/master' || startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    outputs:
+      release: ${{ steps.plan.outputs.release }}
+      version: ${{ steps.plan.outputs.version }}
+      tag: ${{ steps.plan.outputs.tag }}
+      sha: ${{ steps.plan.outputs.sha }}
+      create_tag: ${{ steps.plan.outputs.create_tag }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - name: Decide what to release
+        id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+          SHA: ${{ github.sha }}
+          RELEASE_BRANCH: master
+        run: .github/scripts/release-plan.sh
+
+  verify:
+    name: Verify
+    needs: prepare
+    if: needs.prepare.outputs.release == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.prepare.outputs.sha }}
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: |
+            requirements-dev.txt
+            requirements-test.txt
+      - name: Install ansible-core and test tools
+        run: pip install -r requirements-dev.txt -r requirements-test.txt
+      - name: Sanity tests
+        run: make sanity SANITY_PYTHON="$PYTHON_VERSION"
+      - name: Unit tests
+        run: make units SANITY_PYTHON="$PYTHON_VERSION"
+      - name: Build the collection and its checksums
+        run: make checksums
+      - name: Check the archive matches the planned version
+        env:
+          PLANNED_VERSION: ${{ needs.prepare.outputs.version }}
+        run: |
+          test "$(make --no-print-directory print-version)" = "$PLANNED_VERSION"
+          test -f "dist/${COLLECTION}-${PLANNED_VERSION}.tar.gz"
+      - name: Keep the verified archive for the release job
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: collection
+          path: |
+            dist/*.tar.gz
+            dist/*_SHA256SUMS
+          if-no-files-found: error
+          retention-days: 7
+
+  release:
+    name: Publish pre-release
+    needs:
+      - prepare
+      - verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: PROD
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    env:
+      TAG: ${{ needs.prepare.outputs.tag }}
+      SHA: ${{ needs.prepare.outputs.sha }}
+      RELEASE_VERSION: ${{ needs.prepare.outputs.version }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.prepare.outputs.sha }}
+          fetch-depth: 0
+      - name: Download the verified archive
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: collection
+          path: dist
+      - name: Check the archive against its checksums
+        run: |
+          cd dist
+          archive="${COLLECTION}-${RELEASE_VERSION}.tar.gz"
+          grep -F -- "$archive" "${COLLECTION}_${RELEASE_VERSION}_SHA256SUMS" | shasum -a 256 --check --strict
+      - name: Import GPG key
+        id: import_gpg
+        uses: crazy-max/ghaction-import-gpg@2dc316deee8e90f13e1a351ab510b4d5bc0c82cd # v7.0.0
+        with:
+          gpg_private_key: ${{ secrets.GPG_PRIVATE_KEY }}
+          passphrase: ${{ secrets.PASSPHRASE }}
+          git_user_signingkey: true
+          git_tag_gpgsign: true
+      - name: Create and push signed tag
+        if: needs.prepare.outputs.create_tag == 'true'
+        run: |
+          git tag -s "$TAG" -m "$TAG" "$SHA"
+          git push origin "refs/tags/$TAG"
+      - name: Extract release notes from CHANGELOG.md
+        run: make --no-print-directory release-notes > "$RUNNER_TEMP/release-notes.md"
+      - name: Sign the checksums
+        env:
+          GPG_FINGERPRINT: ${{ steps.import_gpg.outputs.fingerprint }}
+        run: |
+          sums="dist/${COLLECTION}_${RELEASE_VERSION}_SHA256SUMS"
+          gpg --batch --yes --local-user "$GPG_FINGERPRINT" --output "${sums}.sig" --detach-sign "$sums"
+      - name: Create the GitHub pre-release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$TAG" \
+            --verify-tag \
+            --prerelease \
+            --title "$TAG" \
+            --notes-file "$RUNNER_TEMP/release-notes.md" \
+            "dist/${COLLECTION}-${RELEASE_VERSION}.tar.gz" \
+            "dist/${COLLECTION}_${RELEASE_VERSION}_SHA256SUMS" \
+            "dist/${COLLECTION}_${RELEASE_VERSION}_SHA256SUMS.sig"
+      - name: Attest build provenance
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: |
+            dist/*.tar.gz
+            dist/*_SHA256SUMS
+      - name: Summary
+        run: |
+          {
+            echo "### Published ${TAG} as a pre-release"
+            echo
+            echo "- Commit: \`${SHA}\`"
+            echo "- Pre-release: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/releases/tag/${TAG}"
+            echo "- Try it: \`ansible-galaxy collection install ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/releases/download/${TAG}/${COLLECTION}-${RELEASE_VERSION}.tar.gz\`"
+            echo "- To make it the full release, run the **Promote to full release** workflow with tag \`${TAG}\`."
+          } >> "$GITHUB_STEP_SUMMARY"
