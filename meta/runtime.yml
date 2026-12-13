@@ -1,0 +1,23 @@
+---
+requires_ansible: ">=2.20.0"
+action_groups:
+  omniddi:
+    - audit_log_info
+    - dhcp_host_reservation
+    - dhcp_host_reservation_info
+    - dhcp_subnet
+    - dns_record
+    - dns_record_info
+    - dns_view_info
+    - dns_zone
+    - dns_zone_info
+    - ipam_address
+    - ipam_container
+    - ipam_container_info
+    - ipam_next_free_ip_info
+    - ipam_next_free_subnet_info
+    - ipam_node_info
+    - ipam_subnet
+    - ipam_subnet_info
+    - network_space_info
+    - server_group_info

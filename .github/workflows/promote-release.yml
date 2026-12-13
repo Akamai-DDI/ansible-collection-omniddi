@@ -1,0 +1,78 @@
+name: Promote to full release
+run-name: Promote ${{ inputs.tag }} to full release
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Pre-release tag to make the full release, for example v1.1.0
+        required: true
+        type: string
+      publish_to_galaxy:
+        description: Also publish the collection to Ansible Galaxy (a Galaxy version cannot be replaced once uploaded)
+        required: true
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+env:
+  COLLECTION: akamai_ddi-omniddi
+  PYTHON_VERSION: "3.13"
+
+jobs:
+  promote:
+    name: Promote to full release
+    if: github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: PROD
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: master
+      - name: Check and promote
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+          RELEASE_BRANCH: master
+        run: .github/scripts/promote-release.sh
+      - name: Set up Python
+        if: inputs.publish_to_galaxy
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: requirements-dev.txt
+      - name: Install ansible-core
+        if: inputs.publish_to_galaxy
+        run: pip install -r requirements-dev.txt
+      - name: Publish to Ansible Galaxy
+        if: inputs.publish_to_galaxy
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+          GALAXY_API_KEY: ${{ secrets.GALAXY_API_KEY }}
+          WORK_DIR: ${{ runner.temp }}/galaxy
+        run: |
+          mkdir -p "$WORK_DIR"
+          .github/scripts/publish-galaxy.sh
+      - name: Summary
+        env:
+          TAG: ${{ inputs.tag }}
+          PUBLISHED: ${{ inputs.publish_to_galaxy }}
+        run: |
+          {
+            echo "### ${TAG} is the latest release"
+            echo
+            echo "- Release: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/releases/tag/${TAG}"
+            echo "- Published to Ansible Galaxy: ${PUBLISHED}"
+          } >> "$GITHUB_STEP_SUMMARY"
