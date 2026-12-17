@@ -115,7 +115,7 @@ A pre-release is published automatically, then promoted by hand once it is teste
    - runs `ansible-test sanity` and the unit tests, then builds the collection;
    - creates a signed `v<version>` tag, then a GitHub **pre-release** with `akamai_ddi-omniddi-<version>.tar.gz`, `akamai_ddi-omniddi_<version>_SHA256SUMS` and its GPG signature `…_SHA256SUMS.sig`, plus build provenance attestations.
 
-   An `(Unreleased)` heading skips the release on a branch push and fails it on a tag push. The workflow can also be started by hand, or by pushing a `v<version>` tag.
+   An `(Unreleased)` heading skips the release. The workflow can also be started by hand from `master`; pushing a tag does not start it.
 3. **Test** the pre-release by installing its archive URL (see *Install*).
 4. **Promote (manual).** Run **Promote to full release** with the tag, for example `v0.1.0`. It refuses suffixed versions such as `v1.0.0-rc.1`, drafts, releases missing an asset and tags not on `master`, then marks the release as the latest full release (`.github/scripts/promote-release.sh`).
 
@@ -123,7 +123,7 @@ A pre-release is published automatically, then promoted by hand once it is teste
 
 Signatures are checked against the public key in `.github/keys/release-signing-key.asc`: an existing `v*` tag must be a signed tag from that key before it is released, and the `SHA256SUMS.sig` must verify before anything is uploaded to Galaxy. Keep that file in step with the `GPG_PRIVATE_KEY` secret.
 
-Both release workflows run only from `master`, in the `PROD` environment; restrict that environment's deployment branches to `master`, and also allow `v*` tags if you start releases by pushing a tag. They need these secrets:
+Both release workflows run only from `master`, in the `PROD` environment. Restrict that environment's deployment branches to `master` only, require a reviewer, and keep the secrets below in the environment, not at repository level, so no other branch or workflow can read them:
 
 | Secret | Used for |
 |---|---|
