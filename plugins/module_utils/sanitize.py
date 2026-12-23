@@ -1,5 +1,6 @@
 # -*- coding: utf-8 -*-
-# Copyright (c) 2026 Akamai-DDI. All rights reserved.
+# Copyright (c) 2026 Akamai-DDI
+# SPDX-License-Identifier: MPL-2.0
 """Cleans server-supplied text before it reaches task output."""
 
 from __future__ import annotations

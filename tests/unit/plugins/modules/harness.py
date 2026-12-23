@@ -1,5 +1,6 @@
 # -*- coding: utf-8 -*-
-# Copyright (c) 2026 Akamai-DDI. All rights reserved.
+# Copyright (c) 2026 Akamai-DDI
+# SPDX-License-Identifier: MPL-2.0
 """Runs a module's main() in-process against a scripted fake OmniDDI client."""
 
 from __future__ import annotations
@@ -46,6 +47,7 @@ class FakeClient:
         self.gets = {}
         self.writes = {}
         self.calls = []
+        self.accepted_writes = []
         self.network_space_id = 1
         self.deadline = Deadline(5)
 
@@ -93,7 +95,9 @@ class FakeClient:
             raise AssertionError("unexpected %s %s %s" % (method, path, body))
         answer, status = self.writes[(method, path)]
         data = self._answer(answer, body) if answer is not None else None
-        return WriteResult(status, data, "req-test", method, path)
+        result = WriteResult(status, data, "req-test", method, path)
+        self.accepted_writes.append(result.summary())
+        return result
 
     def await_write(self, result, tolerate_no_tasks=False):
         self.calls.append(("await_write", result.correlation_id if result else None))
@@ -115,6 +119,7 @@ class ModuleRunner:
         self._monkeypatch = monkeypatch
         self.client = client
         monkeypatch.setattr(common.OmniDDIModule, "client", property(lambda self: client))
+        monkeypatch.setattr(common.OmniDDIModule, "accepted_writes", lambda self: list(client.accepted_writes))
         monkeypatch.setattr(common.OmniDDIModule, "lifecycle",
                             lambda self: Lifecycle(client, self.params.get("approval_mode") or "fail", self.warn))
         monkeypatch.setattr(basic.AnsibleModule, "exit_json", _exit)

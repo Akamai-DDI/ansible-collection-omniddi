@@ -1,13 +1,14 @@
 #!/usr/bin/python
 # -*- coding: utf-8 -*-
-# Copyright (c) 2026 Akamai-DDI. All rights reserved.
+# Copyright (c) 2026 Akamai-DDI
+# SPDX-License-Identifier: MPL-2.0
 
 from __future__ import annotations
 
 DOCUMENTATION = r"""
 module: ipam_address
 short_description: Record or allocate IP addresses in OmniDDI IPAM subnets
-version_added: 0.1.0
+version_added: 3.3.0
 description:
   - Records a specific address in an IPAM subnet, or allocates the lowest free address for a hostname.
   - When allocating, the hostname identifies the address on later runs, so running the task again returns the same

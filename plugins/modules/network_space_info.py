@@ -1,13 +1,14 @@
 #!/usr/bin/python
 # -*- coding: utf-8 -*-
-# Copyright (c) 2026 Akamai-DDI. All rights reserved.
+# Copyright (c) 2026 Akamai-DDI
+# SPDX-License-Identifier: MPL-2.0
 
 from __future__ import annotations
 
 DOCUMENTATION = r"""
 module: network_space_info
 short_description: List OmniDDI network spaces
-version_added: 0.1.0
+version_added: 3.3.0
 description:
   - Returns OmniDDI network spaces, optionally narrowed by id, name or state.
   - The account needs the C(read_network_spaces) platform permission.

@@ -1,13 +1,14 @@
 #!/usr/bin/python
 # -*- coding: utf-8 -*-
-# Copyright (c) 2026 Akamai-DDI. All rights reserved.
+# Copyright (c) 2026 Akamai-DDI
+# SPDX-License-Identifier: MPL-2.0
 
 from __future__ import annotations
 
 DOCUMENTATION = r"""
 module: dns_record_info
 short_description: List OmniDDI DNS record sets
-version_added: 0.1.0
+version_added: 3.3.0
 description:
   - Returns active OmniDDI DNS record sets, optionally narrowed by view, zone, type, owner name or tag values.
   - Filters are applied by OmniDDI, so large zones are not downloaded whole.

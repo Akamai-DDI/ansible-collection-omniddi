@@ -1,5 +1,6 @@
 # -*- coding: utf-8 -*-
-# Copyright (c) 2026 Akamai-DDI. All rights reserved.
+# Copyright (c) 2026 Akamai-DDI
+# SPDX-License-Identifier: MPL-2.0
 """Write lifecycle shared by every resource module: approvals, adoption, recovery and task convergence."""
 
 from __future__ import annotations
@@ -124,10 +125,16 @@ class Lifecycle:
             return lambda details: spec.match(details) and payload_agrees(details, spec.body)
         return spec.match
 
+    def _note_change(self, entry):
+        accepted = getattr(self.client, "accepted_writes", None)
+        if accepted is not None:
+            accepted.append(entry)
+
     def _await_or_fail(self, error):
         if self.approval_mode != "wait":
             raise error
         self.client.await_approval(error.request_id)
+        self._note_change({"approval_request_id": error.request_id, "status": "applied"})
         self._warn("Deployment of the approved change is not confirmed: agent tasks created by an approval "
                    "cannot be tracked.")
         return Outcome(approval_request_id=error.request_id, adopted=False)
@@ -169,6 +176,7 @@ class Lifecycle:
             found = None
         if not found:
             raise error
+        self._note_change({"method": spec.method, "path": spec.path, "recovered_id": found})
         return Outcome(recovered_id=found, adopted=True,
                        warnings=["Adopted an object after the create request failed (%s); its deployment is not "
                                  "confirmed." % error])

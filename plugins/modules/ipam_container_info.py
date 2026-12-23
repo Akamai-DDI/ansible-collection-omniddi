@@ -1,13 +1,14 @@
 #!/usr/bin/python
 # -*- coding: utf-8 -*-
-# Copyright (c) 2026 Akamai-DDI. All rights reserved.
+# Copyright (c) 2026 Akamai-DDI
+# SPDX-License-Identifier: MPL-2.0
 
 from __future__ import annotations
 
 DOCUMENTATION = r"""
 module: ipam_container_info
 short_description: List OmniDDI IPAM network containers
-version_added: 0.1.0
+version_added: 3.3.0
 description:
   - Returns IPAM network containers, either one by O(id) or O(cidr), or all containers under a node.
 options:

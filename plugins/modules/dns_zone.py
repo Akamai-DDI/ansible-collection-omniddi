@@ -1,13 +1,14 @@
 #!/usr/bin/python
 # -*- coding: utf-8 -*-
-# Copyright (c) 2026 Akamai-DDI. All rights reserved.
+# Copyright (c) 2026 Akamai-DDI
+# SPDX-License-Identifier: MPL-2.0
 
 from __future__ import annotations
 
 DOCUMENTATION = r"""
 module: dns_zone
 short_description: Manage OmniDDI DNS zones
-version_added: 0.1.0
+version_added: 3.3.0
 description:
   - Creates, updates and deletes a DNS zone in a DNS view.
   - The zone is found by O(view) (or O(view_id)) and O(name), by O(view) and O(cidr) for a Reverse zone without a

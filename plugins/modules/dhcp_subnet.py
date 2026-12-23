@@ -1,13 +1,14 @@
 #!/usr/bin/python
 # -*- coding: utf-8 -*-
-# Copyright (c) 2026 Akamai-DDI. All rights reserved.
+# Copyright (c) 2026 Akamai-DDI
+# SPDX-License-Identifier: MPL-2.0
 
 from __future__ import annotations
 
 DOCUMENTATION = r"""
 module: dhcp_subnet
 short_description: Serve DHCP on an OmniDDI IPAM subnet
-version_added: 0.1.0
+version_added: 3.3.0
 description:
   - Turns an existing IPAM subnet into a DHCP subnet of a DHCP server group, and manages its pools, options,
     lease time, DDNS and client classes.
