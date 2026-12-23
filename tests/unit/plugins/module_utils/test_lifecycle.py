@@ -1,5 +1,6 @@
 # -*- coding: utf-8 -*-
-# Copyright (c) 2026 Akamai-DDI. All rights reserved.
+# Copyright (c) 2026 Akamai-DDI
+# SPDX-License-Identifier: MPL-2.0
 
 from __future__ import annotations
 
@@ -53,6 +54,7 @@ def test_approval_required_fails_in_fail_mode_and_waits_in_wait_mode():
     assert outcome.approval_request_id == 12
     assert ("await_approval", 12) in client.calls
     assert warnings
+    assert client.accepted_writes == [{"approval_request_id": 12, "status": "applied"}]
 
 
 def test_pending_update_is_a_conflict():
@@ -81,6 +83,7 @@ def test_ambiguous_create_failure_recovers_existing_object():
     spec = WriteSpec("POST", "/zones/", {"name": "a"}, recover=lambda: 8)
     outcome = Lifecycle(client).write(spec)
     assert outcome.recovered_id == 8 and outcome.warnings
+    assert client.accepted_writes == [{"method": "POST", "path": "/zones/", "recovered_id": 8}]
 
 
 def test_duplicate_recovers_only_when_enabled():

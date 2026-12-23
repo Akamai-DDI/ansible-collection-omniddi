@@ -1,13 +1,14 @@
 #!/usr/bin/python
 # -*- coding: utf-8 -*-
-# Copyright (c) 2026 Akamai-DDI. All rights reserved.
+# Copyright (c) 2026 Akamai-DDI
+# SPDX-License-Identifier: MPL-2.0
 
 from __future__ import annotations
 
 DOCUMENTATION = r"""
 module: ipam_next_free_subnet_info
 short_description: Find free blocks in an OmniDDI container
-version_added: 0.1.0
+version_added: 3.3.0
 description:
   - Returns the lowest free blocks of a prefix length in a container, without reserving them.
   - The blocks returned by one call never overlap. Another client can take them before you do; use

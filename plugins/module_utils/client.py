@@ -1,5 +1,6 @@
 # -*- coding: utf-8 -*-
-# Copyright (c) 2026 Akamai-DDI. All rights reserved.
+# Copyright (c) 2026 Akamai-DDI
+# SPDX-License-Identifier: MPL-2.0
 """OmniDDI REST and GraphQL client: reads, writes, agent task and approval tracking."""
 
 from __future__ import annotations
@@ -36,9 +37,11 @@ GRAPHQL_PATH = "/graphql"
 REQUEST_ID_PATTERN = re.compile(r"(?i)request\s*id:?\s*(\d+)")
 TASK_POLL = (1.0, 10.0)
 TASK_EMPTY_GRACE = 30.0
+TASK_DONE = frozenset(("completed", "succeeded", "applied"))
+TASK_FAILED = frozenset(("incomplete", "failed", "expired"))
 APPROVAL_POLL = (5.0, 30.0)
 
-TASKS_QUERY = """query AgentTasksByCorrelation($pagination: PaginationInput) {
+TASKS_QUERY = """query AgentTasks($pagination: PaginationInput) {
   agent_tasks_pagninated(pagination: $pagination) {
     items { id status logs }
     total
@@ -88,6 +91,18 @@ class WriteResult:
                 return number
         return None
 
+    def summary(self):
+        ids = {key: value for key, value in self.data.items()
+               if (key == "id" or key.endswith("_id")) and isinstance(value, int) and not isinstance(value, bool)}
+        item = {"method": self.method, "path": self.path, "status": self.status}
+        if ids:
+            item["ids"] = ids
+        if self.correlation_id:
+            item["correlation_id"] = self.correlation_id
+        if self.task_ids:
+            item["task_ids"] = list(self.task_ids)
+        return item
+
     def require_correlation_id(self):
         if not self.correlation_id:
             raise MissingTaskHandleError(
@@ -117,6 +132,16 @@ def classify_write(method, path, status, raw, request_id):
     if "approval" in result.detail.lower():
         raise ApprovalUntrackedError(result.detail)
     return result
+
+
+def task_status(task):
+    return str(task.get("status") or "").strip().lower()
+
+
+def task_label(correlation_id, task_ids):
+    if task_ids:
+        return "agent task(s) %s" % ", ".join(str(item) for item in task_ids)
+    return "agent tasks for correlation id %s" % correlation_id
 
 
 def parse_time(value):
@@ -157,6 +182,7 @@ class Client:
         cache = SessionCache(config) if config.session_cache else None
         self.session = session or Session(self.transport, config, cache)
         self.deadline = deadline or Deadline(config.timeout)
+        self.accepted_writes = []
 
     @property
     def network_space_id(self):
@@ -193,7 +219,9 @@ class Client:
     def write(self, method, path, body=None):
         payload = json.dumps(body).encode("utf-8") if body is not None else None
         response = self._send(method, self.api_url(path), payload, False)
-        return classify_write(method, path, response.status, response.body, response.request_id)
+        result = classify_write(method, path, response.status, response.body, response.request_id)
+        self.accepted_writes.append(result.summary())
+        return result
 
     def query(self, text, variables=None):
         payload = json.dumps({"query": text, "variables": variables}).encode("utf-8")
@@ -236,52 +264,63 @@ class Client:
             raise api_error_from("GET", "/health/", response.status, response.body, response.request_id)
         return _decode_json(response.body, "GET /health/")
 
-    def agent_tasks(self, correlation_id):
-        variables = {"pagination": {"filters": [eq_filter("correlationId", correlation_id)]}}
-        return self.paginate(TASKS_QUERY, "agent_tasks_pagninated", variables, page_size=200, max_pages=10,
-                             sort_by="id")
+    def agent_tasks(self, correlation_id="", task_ids=()):
+        if not task_ids:
+            variables = {"pagination": {"filters": [eq_filter("correlationId", correlation_id)]}}
+            return self.paginate(TASKS_QUERY, "agent_tasks_pagninated", variables, page_size=200, max_pages=10,
+                                 sort_by="id")
+        tasks = []
+        for task_id in task_ids:
+            variables = {"pagination": {"limit": 10, "offset": 0, "filters": [eq_filter("id", task_id)]}}
+            data = self.query(TASKS_QUERY, variables).get("agent_tasks_pagninated") or {}
+            tasks.extend(item for item in data.get("items") or [] if item.get("id") == task_id)
+        return tasks
 
-    def await_correlation(self, correlation_id):
+    def await_tasks(self, correlation_id="", task_ids=()):
+        """Waits until every agent task of a write finished; task ids are preferred over the correlation id."""
+        label = task_label(correlation_id, task_ids)
         started = self.deadline.remaining()
         interval = TASK_POLL[0]
         last = "no tasks visible yet"
         while True:
             try:
-                tasks = self.agent_tasks(correlation_id)
-            except GraphQLError:
+                tasks = self.agent_tasks(correlation_id, task_ids)
+            except GraphQLError as err:
+                if not task_ids and "cannot be filtered" in str(err):
+                    raise NoTasksError(correlation_id, reason="this OmniDDI version cannot look jobs up by correlation "
+                                                              "id and the write returned no task ids")
                 raise
             except OmniDDIError as err:
                 if self.deadline.expired():
-                    raise OperationTimeout("agent tasks for correlation id %s" % correlation_id,
-                                           correlation_id=correlation_id, last_status=last, cause=str(err))
-                raise OmniDDIError("poll agent tasks for correlation id %s: %s" % (correlation_id, err))
-            failed = [task for task in tasks if task.get("status") == "Incomplete"]
+                    raise OperationTimeout(label, correlation_id=correlation_id, last_status=last, cause=str(err))
+                raise OmniDDIError("poll %s: %s" % (label, err))
+            failed = [task for task in tasks if task_status(task) in TASK_FAILED]
             if failed:
                 raise TaskFailedError(failed[0].get("id"), correlation_id, sanitize_logs(failed[0].get("logs")))
-            if tasks and all(task.get("status") == "Completed" for task in tasks):
+            missing = sorted(set(task_ids) - {task.get("id") for task in tasks})
+            if tasks and not missing and all(task_status(task) in TASK_DONE for task in tasks):
                 return tasks
-            if not tasks and started - self.deadline.remaining() >= TASK_EMPTY_GRACE:
-                raise NoTasksError(correlation_id)
+            if (not tasks or missing) and started - self.deadline.remaining() >= TASK_EMPTY_GRACE:
+                raise NoTasksError(correlation_id, missing or task_ids)
             if tasks:
                 last = ", ".join("task %s %s" % (task.get("id"), task.get("status")) for task in tasks)
             if not self.deadline.sleep(interval):
-                raise OperationTimeout("agent tasks for correlation id %s" % correlation_id,
-                                       correlation_id=correlation_id, last_status=last)
+                raise OperationTimeout(label, correlation_id=correlation_id, last_status=last)
             interval = min(interval * 2, TASK_POLL[1])
 
     def await_write(self, result, tolerate_no_tasks=False):
         """Waits for the write's agent tasks; returns a warning when only the follow-up sync failed."""
         if result is None:
             return None
-        if result.correlation_id:
+        if result.correlation_id or result.task_ids:
             try:
-                self.await_correlation(result.correlation_id)
+                self.await_tasks(result.correlation_id, result.task_ids)
             except NoTasksError:
                 if not tolerate_no_tasks:
                     raise
         if result.sync_correlation_id:
             try:
-                self.await_correlation(result.sync_correlation_id)
+                self.await_tasks(result.sync_correlation_id)
             except (OmniDDIError,) as err:
                 if isinstance(err, OperationTimeout) and self.deadline.expired():
                     raise

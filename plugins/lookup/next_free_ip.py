@@ -1,12 +1,13 @@
 # -*- coding: utf-8 -*-
-# Copyright (c) 2026 Akamai-DDI. All rights reserved.
+# Copyright (c) 2026 Akamai-DDI
+# SPDX-License-Identifier: MPL-2.0
 
 from __future__ import annotations
 
 DOCUMENTATION = r"""
 name: next_free_ip
 short_description: Find the next free IP addresses in an OmniDDI subnet
-version_added: 0.1.0
+version_added: 3.3.0
 description:
   - Returns free IP addresses from an IPAM subnet without reserving them.
   - The addresses returned by one call are always distinct. To keep an address, create it with

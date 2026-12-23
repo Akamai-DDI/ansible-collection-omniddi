@@ -1,5 +1,6 @@
 # -*- coding: utf-8 -*-
-# Copyright (c) 2026 Akamai-DDI. All rights reserved.
+# Copyright (c) 2026 Akamai-DDI
+# SPDX-License-Identifier: MPL-2.0
 """IPAM address lookups, next-free allocation and static address records."""
 
 from __future__ import annotations
@@ -106,6 +107,7 @@ def _recover(client, subnet_id, name, before, cause):
     if len(new) != 1:
         raise OmniDDIError("%s\nAn address may have been allocated in subnet %s for %s; check OmniDDI before "
                            "running the task again." % (cause, subnet_id, name))
+    client.accepted_writes.append({"method": "POST", "path": ALLOCATE_PATH, "recovered_id": new[0]["id"]})
     return AllocationResult(new[0], ["Adopted address %s after the allocate request failed (%s)." % (
         address_of(new[0]), cause)])
 

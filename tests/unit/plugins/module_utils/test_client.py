@@ -1,5 +1,6 @@
 # -*- coding: utf-8 -*-
-# Copyright (c) 2026 Akamai-DDI. All rights reserved.
+# Copyright (c) 2026 Akamai-DDI
+# SPDX-License-Identifier: MPL-2.0
 
 from __future__ import annotations
 
@@ -125,32 +126,92 @@ def tasks_page(*tasks):
                                                               "hasMore": False}}})
 
 
-def test_await_correlation_succeeds_when_all_tasks_complete(monkeypatch):
+def test_await_tasks_by_correlation_succeeds_when_all_tasks_complete(monkeypatch):
     monkeypatch.setattr(Deadline, "sleep", lambda self, seconds: True)
     client, transport = make_client()
     transport.add("POST", "/graphql", tasks_page({"id": 1, "status": "Queued"}),
                   tasks_page({"id": 1, "status": "Completed"}))
-    assert client.await_correlation("c1")[0]["status"] == "Completed"
+    assert client.await_tasks("c1")[0]["status"] == "Completed"
     sent = transport.requests[0]["body"]["variables"]["pagination"]["filters"]
     assert sent == [{"field": "correlationId", "operator": "EQ", "value": "c1"}]
 
 
-def test_await_correlation_fails_fast_on_incomplete_task(monkeypatch):
+def test_await_tasks_fails_fast_on_incomplete_task(monkeypatch):
     monkeypatch.setattr(Deadline, "sleep", lambda self, seconds: True)
     client, transport = make_client()
     transport.add("POST", "/graphql", tasks_page({"id": 4, "status": "Incomplete", "logs": "named failed"},
                                                  {"id": 5, "status": "Queued"}))
     with pytest.raises(TaskFailedError, match="named failed"):
-        client.await_correlation("c1")
+        client.await_tasks("c1")
 
 
-def test_await_correlation_gives_up_when_no_tasks_appear(monkeypatch):
+def test_await_tasks_gives_up_when_no_tasks_appear(monkeypatch):
     monkeypatch.setattr(client_mod, "TASK_EMPTY_GRACE", 0)
     monkeypatch.setattr(Deadline, "sleep", lambda self, seconds: True)
     client, transport = make_client()
     transport.add("POST", "/graphql", tasks_page())
     with pytest.raises(NoTasksError):
-        client.await_correlation("c1")
+        client.await_tasks("c1")
+
+
+@pytest.mark.parametrize("done", ["Completed", "Succeeded", "Applied"])
+def test_await_write_confirms_by_task_ids_with_old_and_new_status_names(monkeypatch, done):
+    monkeypatch.setattr(Deadline, "sleep", lambda self, seconds: True)
+    client, transport = make_client()
+    transport.add("POST", "/graphql", tasks_page({"id": 16, "status": "Running"}), tasks_page({"id": 16, "status": done}))
+    result = classify_write("POST", "/zones/", 202, raw({"zone_id": 9, "correlation_id": "c1", "task_ids": [16]}), "")
+    assert client.await_write(result) is None
+    sent = [request["body"]["variables"]["pagination"]["filters"] for request in transport.requests]
+    assert sent == [[{"field": "id", "operator": "EQ", "value": 16}]] * 2
+
+
+def test_await_tasks_ignores_rows_for_other_ids_and_waits_for_every_task(monkeypatch):
+    monkeypatch.setattr(Deadline, "sleep", lambda self, seconds: True)
+    client, transport = make_client()
+    transport.add("POST", "/graphql", tasks_page({"id": 1, "status": "Succeeded"}, {"id": 99, "status": "Failed"}),
+                  tasks_page(), tasks_page({"id": 1, "status": "Succeeded"}), tasks_page({"id": 2, "status": "Succeeded"}))
+    assert [task["id"] for task in client.await_tasks("c1", [1, 2])] == [1, 2]
+
+
+@pytest.mark.parametrize("status", ["Failed", "Incomplete", "expired"])
+def test_await_tasks_fails_on_failed_status_names(monkeypatch, status):
+    monkeypatch.setattr(Deadline, "sleep", lambda self, seconds: True)
+    client, transport = make_client()
+    transport.add("POST", "/graphql", tasks_page({"id": 16, "status": status, "logs": "zone reload failed"}))
+    with pytest.raises(TaskFailedError, match="zone reload failed"):
+        client.await_tasks("c1", [16])
+
+
+def test_one_missing_task_id_stops_after_the_grace_period(monkeypatch):
+    monkeypatch.setattr(client_mod, "TASK_EMPTY_GRACE", 0)
+    monkeypatch.setattr(Deadline, "sleep", lambda self, seconds: True)
+    client, transport = make_client()
+    transport.add("POST", "/graphql", tasks_page({"id": 1, "status": "Succeeded"}), tasks_page())
+    with pytest.raises(NoTasksError, match="agent task\\(s\\) 2 not found"):
+        client.await_tasks("c1", [1, 2])
+
+
+def test_refused_correlation_filter_without_task_ids_is_treated_as_no_tasks(monkeypatch):
+    monkeypatch.setattr(Deadline, "sleep", lambda self, seconds: True)
+    client, transport = make_client()
+    refusal = response(200, {"data": None, "errors": [{"message": "Jobs cannot be filtered by correlationId.",
+                                                       "extensions": {"code": "BAD_USER_INPUT"}}]})
+    transport.add("POST", "/graphql", refusal, refusal)
+    result = classify_write("DELETE", "/zones/9", 202, raw({"correlation_id": "c1"}), "")
+    assert client.await_write(result, tolerate_no_tasks=True) is None
+    with pytest.raises(NoTasksError, match="cannot look jobs up by correlation id"):
+        client.await_write(result)
+
+
+def test_accepted_writes_are_recorded_without_bodies_and_approvals_are_not():
+    client, transport = make_client()
+    transport.add("POST", "/api/v1/zones/", response(202, {"zone_id": 9, "correlation_id": "c1", "task_ids": [16]}),
+                  response(202, {"detail": "Approval required", "request_id": 7}))
+    client.write("POST", "/zones/", {"name": "lab.example.test"})
+    with pytest.raises(ApprovalRequiredError):
+        client.write("POST", "/zones/", {"name": "lab.example.test"})
+    assert client.accepted_writes == [{"method": "POST", "path": "/zones/", "status": 202, "ids": {"zone_id": 9},
+                                       "correlation_id": "c1", "task_ids": [16]}]
 
 
 def test_sync_task_failure_is_only_a_warning(monkeypatch):

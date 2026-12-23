@@ -1,5 +1,6 @@
 # -*- coding: utf-8 -*-
-# Copyright (c) 2026 Akamai-DDI. All rights reserved.
+# Copyright (c) 2026 Akamai-DDI
+# SPDX-License-Identifier: MPL-2.0
 """Create, update and delete steps of the dns_zone module."""
 
 from __future__ import annotations
@@ -25,7 +26,7 @@ from ansible_collections.akamai_ddi.omniddi.plugins.module_utils.dns_zones impor
 )
 from ansible_collections.akamai_ddi.omniddi.plugins.module_utils.errors import ConfigError, NotFoundError
 from ansible_collections.akamai_ddi.omniddi.plugins.module_utils.lifecycle import WriteSpec, exists_by
-from ansible_collections.akamai_ddi.omniddi.plugins.module_utils.tags import apply_tags, check_tag_names, desired_tags, tag_changes
+from ansible_collections.akamai_ddi.omniddi.plugins.module_utils.tags import apply_tags, check_tags, desired_tags, tag_changes
 
 OBJECT_TYPE = "DNS_ZONE"
 ZONES_PATH = "/zones/"
@@ -91,7 +92,7 @@ class ZoneFlow:
         purge = params.get("purge_tags", True)
         before = zone_to_result(current) if current else {}
         zone_id = current["id"] if current else None
-        check_tag_names(self.client, OBJECT_TYPE, wanted, zone_id)
+        check_tags(self.client, OBJECT_TYPE, wanted, zone_id, purge)
         if current is None:
             zone_type = params.get("zone_type") or "Primary"
             validate_zone(params, zone_type)

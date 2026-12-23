@@ -1,5 +1,6 @@
 # -*- coding: utf-8 -*-
-# Copyright (c) 2026 Akamai-DDI. All rights reserved.
+# Copyright (c) 2026 Akamai-DDI
+# SPDX-License-Identifier: MPL-2.0
 
 from __future__ import annotations
 
@@ -8,7 +9,11 @@ import copy
 import pytest
 from ansible.module_utils import basic
 
-from ansible_collections.akamai_ddi.omniddi.plugins.module_utils.errors import APIError, ApprovalRequiredError
+from ansible_collections.akamai_ddi.omniddi.plugins.module_utils.errors import (
+    APIError,
+    ApprovalRequiredError,
+    GraphQLError,
+)
 from ansible_collections.akamai_ddi.omniddi.plugins.modules import dns_record
 
 VIEW = {"id": 1, "name": "internal"}
@@ -203,6 +208,35 @@ def test_tags_are_applied_after_the_write(run_module, fake_client):
     assert result["changed"] is True
     assert fake_client.writes_made() == [("write", "PUT", "/tags/values", {
         "object_type": "DNS_RECORD", "object_id": 55, "level": "SPACE", "definition_id": 7, "values": ["prod"]})]
+
+
+def test_unconfirmed_write_reports_changed_with_the_ids(run_module, fake_client):
+    Backend(fake_client)
+
+    def refuse_filter(result, tolerate_no_tasks=False):
+        raise GraphQLError([{"message": "Jobs cannot be filtered by correlationId."}])
+    fake_client.await_write = refuse_filter
+    result = run_module(dns_record, A_ARGS, expect_fail=True)
+    assert result["changed"] is True
+    assert result["accepted_writes"] == [{"method": "POST", "path": "/records/", "status": 200,
+                                          "ids": {"record_id": 60, "zone_id": 10}, "correlation_id": "corr-create"}]
+    assert "accepted 1 change(s)" in result["msg"]
+
+
+def test_failure_before_any_write_reports_unchanged(run_module, fake_client):
+    Backend(fake_client, [record()])
+    result = run_module(dns_record, dict(A_ARGS, tags={"Environment": " "}), expect_fail=True)
+    assert result.get("changed", False) is False
+    assert "accepted_writes" not in result
+    assert result["error_type"] == "InvalidTagValueError"
+    assert fake_client.writes_made() == []
+
+
+def test_invalid_tag_value_fails_in_check_mode_without_writes(run_module, fake_client):
+    Backend(fake_client)
+    result = run_module(dns_record, dict(A_ARGS, tags={"Environment": " "}), check_mode=True, expect_fail=True)
+    assert "cannot be empty" in result["msg"]
+    assert fake_client.writes_made() == []
 
 
 def test_matching_tags_are_not_rewritten(run_module, fake_client):

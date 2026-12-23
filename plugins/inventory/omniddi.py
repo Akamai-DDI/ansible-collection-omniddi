@@ -1,12 +1,13 @@
 # -*- coding: utf-8 -*-
-# Copyright (c) 2026 Akamai-DDI. All rights reserved.
+# Copyright (c) 2026 Akamai-DDI
+# SPDX-License-Identifier: MPL-2.0
 
 from __future__ import annotations
 
 DOCUMENTATION = r"""
 name: omniddi
 short_description: Build an inventory from OmniDDI DNS records and DHCP host reservations
-version_added: 0.1.0
+version_added: 3.3.0
 description:
   - Adds a host for every OmniDDI DNS A/AAAA record and/or DHCP host reservation that matches the tag filters.
   - Each host gets C(ansible_host) set to its IP address and its OmniDDI tags in C(omniddi_tags), so

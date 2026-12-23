@@ -1,13 +1,14 @@
 #!/usr/bin/python
 # -*- coding: utf-8 -*-
-# Copyright (c) 2026 Akamai-DDI. All rights reserved.
+# Copyright (c) 2026 Akamai-DDI
+# SPDX-License-Identifier: MPL-2.0
 
 from __future__ import annotations
 
 DOCUMENTATION = r"""
 module: ipam_subnet_info
 short_description: List OmniDDI IPAM subnets
-version_added: 0.1.0
+version_added: 3.3.0
 description:
   - Returns IPAM subnets, either one by O(id) or O(cidr), or every subnet matching the filters.
   - Tag and field filters run in OmniDDI, so large IP spaces are filtered without downloading every subnet.

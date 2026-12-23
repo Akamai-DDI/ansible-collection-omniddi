@@ -1,13 +1,14 @@
 #!/usr/bin/python
 # -*- coding: utf-8 -*-
-# Copyright (c) 2026 Akamai-DDI. All rights reserved.
+# Copyright (c) 2026 Akamai-DDI
+# SPDX-License-Identifier: MPL-2.0
 
 from __future__ import annotations
 
 DOCUMENTATION = r"""
 module: ipam_node_info
 short_description: Look up a node of the OmniDDI IP space tree
-version_added: 0.1.0
+version_added: 3.3.0
 description:
   - Finds one IP space node, an IPv4/IPv6 family, a container or a subnet, by id, by CIDR or by protocol.
   - Use it to find the family node to create top-level containers in.
