@@ -1,13 +1,14 @@
 #!/usr/bin/python
 # -*- coding: utf-8 -*-
-# Copyright (c) 2026 Akamai-DDI. All rights reserved.
+# Copyright (c) 2026 Akamai-DDI
+# SPDX-License-Identifier: MPL-2.0
 
 from __future__ import annotations
 
 DOCUMENTATION = r"""
 module: server_group_info
 short_description: List OmniDDI server groups
-version_added: 0.1.0
+version_added: 3.3.0
 description:
   - Returns DNS, DHCP and analytics server groups, optionally narrowed by id, name or type.
   - When O(id) or O(name) is set, each group also lists its servers and its own tags.

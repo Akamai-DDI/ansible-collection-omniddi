@@ -1,11 +1,12 @@
 namespace: akamai_ddi
 name: omniddi
-version: 0.1.0
+version: 3.3.0
 readme: README.md
 authors:
   - Akamai-DDI OmniDDI Team
 description: Automate OmniDDI DNS, DHCP and IPAM from Ansible playbooks.
-license_file: LICENSE
+license:
+  - MPL-2.0
 tags:
   - ddi
   - dns

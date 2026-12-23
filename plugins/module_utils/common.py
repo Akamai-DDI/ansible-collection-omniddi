@@ -1,5 +1,6 @@
 # -*- coding: utf-8 -*-
-# Copyright (c) 2026 Akamai-DDI. All rights reserved.
+# Copyright (c) 2026 Akamai-DDI
+# SPDX-License-Identifier: MPL-2.0
 """Argument specs, normalisation helpers and the module wrapper every OmniDDI module uses."""
 
 from __future__ import annotations
@@ -181,10 +182,18 @@ class OmniDDIModule:
             result["diff"] = diff
         self.module.exit_json(changed=changed, **result)
 
+    def accepted_writes(self):
+        return list(self._client.accepted_writes) if self._client is not None else []
+
     def run(self, operation):
         """Runs operation() and turns OmniDDI errors into a readable task failure."""
         try:
             return operation()
         except OmniDDIError as err:
+            accepted = self.accepted_writes()
+            if accepted:
+                self.fail("%s\n\nOmniDDI accepted %d change(s) before this error, so the task reports changed; "
+                          "check the object in OmniDDI before running again." % (user_message(err), len(accepted)),
+                          error_type=type(err).__name__, changed=True, accepted_writes=accepted)
             self.fail(user_message(err), error_type=type(err).__name__)
         return None

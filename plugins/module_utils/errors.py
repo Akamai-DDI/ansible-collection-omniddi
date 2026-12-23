@@ -1,5 +1,6 @@
 # -*- coding: utf-8 -*-
-# Copyright (c) 2026 Akamai-DDI. All rights reserved.
+# Copyright (c) 2026 Akamai-DDI
+# SPDX-License-Identifier: MPL-2.0
 """Error types raised by the OmniDDI client and the messages shown for them."""
 
 from __future__ import annotations
@@ -116,9 +117,14 @@ class TaskFailedError(OmniDDIError):
 
 
 class NoTasksError(OmniDDIError):
-    def __init__(self, correlation_id):
+    def __init__(self, correlation_id, task_ids=(), reason=""):
         self.correlation_id = correlation_id
-        super().__init__("no agent tasks found for correlation id %s" % correlation_id)
+        self.task_ids = list(task_ids)
+        if self.task_ids:
+            text = "agent task(s) %s not found" % ", ".join(str(item) for item in self.task_ids)
+        else:
+            text = "no agent tasks found for correlation id %s" % correlation_id
+        super().__init__(text + (": %s" % reason if reason else ""))
 
 
 class SyncTaskError(OmniDDIError):
@@ -144,6 +150,10 @@ class MissingTaskHandleError(OmniDDIError):
 
 
 class PageOverflowError(OmniDDIError):
+    pass
+
+
+class InvalidTagValueError(OmniDDIError):
     pass
 
 

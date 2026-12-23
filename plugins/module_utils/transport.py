@@ -1,5 +1,6 @@
 # -*- coding: utf-8 -*-
-# Copyright (c) 2026 Akamai-DDI. All rights reserved.
+# Copyright (c) 2026 Akamai-DDI
+# SPDX-License-Identifier: MPL-2.0
 """Connection settings and the HTTP transport with retries, size limits and no redirects."""
 
 from __future__ import annotations
@@ -29,7 +30,7 @@ DEFAULT_TIMEOUT = 600
 BACKOFF_MIN = 1.0
 BACKOFF_MAX = 10.0
 RETRY_AFTER_CAP = 30.0
-COLLECTION_VERSION = "0.1.0"
+COLLECTION_VERSION = "3.3.0"
 
 
 class Deadline:

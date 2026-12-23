@@ -1,5 +1,6 @@
 # -*- coding: utf-8 -*-
-# Copyright (c) 2026 Akamai-DDI. All rights reserved.
+# Copyright (c) 2026 Akamai-DDI
+# SPDX-License-Identifier: MPL-2.0
 """Create, update, reactivate and delete steps of the dns_record module."""
 
 from __future__ import annotations
@@ -36,7 +37,7 @@ from ansible_collections.akamai_ddi.omniddi.plugins.module_utils.errors import (
     is_duplicate,
 )
 from ansible_collections.akamai_ddi.omniddi.plugins.module_utils.lifecycle import WriteSpec, exists_by
-from ansible_collections.akamai_ddi.omniddi.plugins.module_utils.tags import apply_tags, check_tag_names, desired_tags, tag_changes
+from ansible_collections.akamai_ddi.omniddi.plugins.module_utils.tags import apply_tags, check_tags, desired_tags, tag_changes
 
 OBJECT_TYPE = "DNS_RECORD"
 RECORDS_PATH = "/records/"
@@ -111,7 +112,7 @@ class RecordFlow:
         purge = self.params.get("purge_tags", True)
         before = record_to_result(current) if current else {}
         record_id = current["id"] if current else None
-        check_tag_names(self.client, OBJECT_TYPE, wanted, record_id)
+        check_tags(self.client, OBJECT_TYPE, wanted, record_id, purge)
         if current is None:
             body = create_body(self.params, self.rtype, self.zone_id, self.name)
         else:

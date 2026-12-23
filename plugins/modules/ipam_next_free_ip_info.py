@@ -1,13 +1,14 @@
 #!/usr/bin/python
 # -*- coding: utf-8 -*-
-# Copyright (c) 2026 Akamai-DDI. All rights reserved.
+# Copyright (c) 2026 Akamai-DDI
+# SPDX-License-Identifier: MPL-2.0
 
 from __future__ import annotations
 
 DOCUMENTATION = r"""
 module: ipam_next_free_ip_info
 short_description: Find free IP addresses in an OmniDDI subnet
-version_added: 0.1.0
+version_added: 3.3.0
 description:
   - Returns the lowest free host addresses of a subnet, outside its DHCP pools, without reserving them.
   - The addresses returned by one call are distinct. Another client can take them before you do; use

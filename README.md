@@ -74,16 +74,32 @@ The cache lives on the host that runs the module, so run OmniDDI tasks on the co
 
 Requires ansible-core 2.20 or later (tested with 2.22) and no extra Python packages.
 
-From a GitHub release, before it is on Ansible Galaxy:
+Install a released version; the [releases page](https://github.com/Akamai-DDI/ansible-collection-omniddi/releases) lists them. Do not install from a branch: it is not a fixed, supported version.
+
+From the release archive, before the version is on Ansible Galaxy:
 
 ```bash
-ansible-galaxy collection install https://github.com/Akamai-DDI/ansible-collection-omniddi/releases/download/v0.1.0/akamai_ddi-omniddi-0.1.0.tar.gz
+ansible-galaxy collection install https://github.com/Akamai-DDI/ansible-collection-omniddi/releases/download/v3.3.0/akamai_ddi-omniddi-3.3.0.tar.gz
 ```
 
-From Ansible Galaxy, once a version is published there:
+From the signed release tag in Git (needs `git` on the controller):
 
 ```bash
-ansible-galaxy collection install akamai_ddi.omniddi
+ansible-galaxy collection install git+https://github.com/Akamai-DDI/ansible-collection-omniddi.git,v3.3.0
+```
+
+From Ansible Galaxy, once the version is published there:
+
+```bash
+ansible-galaxy collection install akamai_ddi.omniddi:==3.3.0
+```
+
+To pin the version in a `requirements.yml`:
+
+```yaml
+collections:
+  - name: https://github.com/Akamai-DDI/ansible-collection-omniddi/releases/download/v3.3.0/akamai_ddi-omniddi-3.3.0.tar.gz
+    type: url
 ```
 
 ## Development
@@ -117,7 +133,7 @@ A pre-release is published automatically, then promoted by hand once it is teste
 
    An `(Unreleased)` heading skips the release. The workflow can also be started by hand from `master`; pushing a tag does not start it.
 3. **Test** the pre-release by installing its archive URL (see *Install*).
-4. **Promote (manual).** Run **Promote to full release** with the tag, for example `v0.1.0`. It refuses suffixed versions such as `v1.0.0-rc.1`, drafts, releases missing an asset and tags not on `master`, then marks the release as the latest full release (`.github/scripts/promote-release.sh`).
+4. **Promote (manual).** Run **Promote to full release** with the tag, for example `v3.3.0`. It refuses suffixed versions such as `v1.0.0-rc.1`, drafts, releases missing an asset and tags not on `master`, then marks the release as the latest full release (`.github/scripts/promote-release.sh`).
 
    Tick **publish_to_galaxy** to also upload the archive to Ansible Galaxy after its checksum is verified (`.github/scripts/publish-galaxy.sh`). A version uploaded to Galaxy cannot be replaced, so publish only a release you have tested.
 
@@ -132,4 +148,4 @@ Both release workflows run only from `master`, in the `PROD` environment. Restri
 
 ## License
 
-Proprietary; see [LICENSE](LICENSE).
+Mozilla Public License 2.0 (MPL-2.0); see [LICENSE](LICENSE).

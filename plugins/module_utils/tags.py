@@ -1,5 +1,6 @@
 # -*- coding: utf-8 -*-
-# Copyright (c) 2026 Akamai-DDI. All rights reserved.
+# Copyright (c) 2026 Akamai-DDI
+# SPDX-License-Identifier: MPL-2.0
 """Reads and writes OmniDDI tag values on taggable objects."""
 
 from __future__ import annotations
@@ -9,6 +10,7 @@ from ansible_collections.akamai_ddi.omniddi.plugins.module_utils.errors import (
     OmniDDIError,
     UnknownTagsError,
 )
+from ansible_collections.akamai_ddi.omniddi.plugins.module_utils.tag_rules import check_tag_values
 
 DEFINITIONS_QUERY = """query TagDefinitionsForType($objectType: TagObjectType!) {
   tagDefinitionsForType(objectType: $objectType) {
@@ -17,6 +19,12 @@ DEFINITIONS_QUERY = """query TagDefinitionsForType($objectType: TagObjectType!) 
     name
     dataType
     multiValue
+    allowedValues
+    minValue
+    maxValue
+    maxLength
+    isRequired
+    appliesTo
   }
 }"""
 
@@ -76,18 +84,24 @@ def desired_tags(tags, tags_list):
     return desired
 
 
-def check_tag_names(client, object_type, desired, object_id=None):
-    """Fails before any write when a desired tag has no definition for the object type."""
-    if not desired:
+def definitions_by_name(client, object_type):
+    rows = client.query(DEFINITIONS_QUERY, {"objectType": object_type}).get("tagDefinitionsForType") or []
+    return {item["name"]: item for item in rows}
+
+
+def check_tags(client, object_type, desired, object_id=None, purge=False):
+    """Fails before any write when a tag that would change is unknown or holds a value the server would refuse."""
+    if desired is None:
         return
-    held = {row["name"] for row in own_tag_rows(client, object_type, object_id)} if object_id is not None else set()
-    if all(name in held for name in desired):
+    held = held_values(own_tag_rows(client, object_type, object_id)) if object_id is not None else {}
+    changes = plan_tag_changes(held, desired, purge)
+    if not changes and all(name in held for name in desired):
         return
-    definitions = client.query(DEFINITIONS_QUERY, {"objectType": object_type}).get("tagDefinitionsForType") or []
-    known = held | {item["name"] for item in definitions}
-    unknown = sorted(name for name in desired if name not in known)
+    definitions = definitions_by_name(client, object_type)
+    unknown = sorted(name for name in desired if name not in definitions and name not in held)
     if unknown:
         raise UnknownTagsError(unknown)
+    check_tag_values(definitions, changes, held, object_type)
 
 
 def held_values(rows):
@@ -118,12 +132,13 @@ def apply_tags(client, object_type, object_id, desired, purge=True):
     changes = plan_tag_changes(held_values(rows), desired, purge)
     if not changes:
         return {}
-    definitions = client.query(DEFINITIONS_QUERY, {"objectType": object_type}).get("tagDefinitionsForType") or []
-    by_name = {item["name"]: item for item in definitions}
+    by_name = definitions_by_name(client, object_type)
     by_row = {row["name"]: row for row in rows}
     unknown = [name for name in desired if name not in by_name and name not in by_row]
     if unknown:
         raise UnknownTagsError(unknown)
+    check_tag_values(by_name, changes, held_values(rows), object_type)
+    applied = []
     for name in sorted(changes):
         source = by_row.get(name) or by_name[name]
         definition_id = source.get("definitionId") if name in by_row else source.get("id")
@@ -132,5 +147,7 @@ def apply_tags(client, object_type, object_id, desired, purge=True):
         try:
             client.write("PUT", "/tags/values", body)
         except OmniDDIError as err:
-            raise OmniDDIError('set tag "%s": %s' % (name, err))
+            done = "; already applied: %s" % ", ".join(applied) if applied else ""
+            raise OmniDDIError('set tag "%s": %s%s' % (name, err, done))
+        applied.append(name)
     return changes

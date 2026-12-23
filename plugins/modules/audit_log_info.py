@@ -1,13 +1,14 @@
 #!/usr/bin/python
 # -*- coding: utf-8 -*-
-# Copyright (c) 2026 Akamai-DDI. All rights reserved.
+# Copyright (c) 2026 Akamai-DDI
+# SPDX-License-Identifier: MPL-2.0
 
 from __future__ import annotations
 
 DOCUMENTATION = r"""
 module: audit_log_info
 short_description: Read the OmniDDI audit log
-version_added: 0.1.0
+version_added: 3.3.0
 description:
   - Returns OmniDDI audit log entries, newest first, so a playbook can confirm its changes were recorded.
   - The account needs the global C(read_audit_logs) permission.

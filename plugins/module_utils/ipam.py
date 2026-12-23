@@ -1,5 +1,6 @@
 # -*- coding: utf-8 -*-
-# Copyright (c) 2026 Akamai-DDI. All rights reserved.
+# Copyright (c) 2026 Akamai-DDI
+# SPDX-License-Identifier: MPL-2.0
 """IPAM node tree, container and subnet lookups, and the advisory next-free address and block searches."""
 
 from __future__ import annotations
@@ -9,7 +10,7 @@ import ipaddress
 from ansible_collections.akamai_ddi.omniddi.plugins.module_utils.errors import APIError, ConfigError, OmniDDIError
 from ansible_collections.akamai_ddi.omniddi.plugins.module_utils.tags import (
     apply_tags,
-    check_tag_names,
+    check_tags,
     desired_tags,
     read_tags,
     tag_changes,
@@ -285,8 +286,9 @@ def managed_tags(params):
 
 
 def check_managed_tags(module, object_type, object_id):
-    """Fails before any write, check mode included, when a task's tag has no definition."""
-    check_tag_names(module.client, object_type, managed_tags(module.params), object_id)
+    """Fails before any write, check mode included, when a task's tag is unknown or has an invalid value."""
+    check_tags(module.client, object_type, managed_tags(module.params), object_id,
+               module.params.get("purge_tags", True))
 
 
 def with_own_tags(client, object_type, result):

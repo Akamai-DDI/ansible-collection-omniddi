@@ -1,13 +1,14 @@
 #!/usr/bin/python
 # -*- coding: utf-8 -*-
-# Copyright (c) 2026 Akamai-DDI. All rights reserved.
+# Copyright (c) 2026 Akamai-DDI
+# SPDX-License-Identifier: MPL-2.0
 
 from __future__ import annotations
 
 DOCUMENTATION = r"""
 module: ipam_container
 short_description: Manage OmniDDI IPAM network containers
-version_added: 0.1.0
+version_added: 3.3.0
 description:
   - Creates, updates and deletes IPAM network containers, the blocks that group subnets and other containers.
   - A container is identified by O(cidr) or O(id). Its CIDR and parent cannot change; delete and recreate it instead.

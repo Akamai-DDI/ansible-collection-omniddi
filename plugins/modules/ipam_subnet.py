@@ -1,13 +1,14 @@
 #!/usr/bin/python
 # -*- coding: utf-8 -*-
-# Copyright (c) 2026 Akamai-DDI. All rights reserved.
+# Copyright (c) 2026 Akamai-DDI
+# SPDX-License-Identifier: MPL-2.0
 
 from __future__ import annotations
 
 DOCUMENTATION = r"""
 module: ipam_subnet
 short_description: Manage OmniDDI IPAM subnets
-version_added: 0.1.0
+version_added: 3.3.0
 description:
   - Creates, updates and deletes planning-only IPAM subnets. Use M(akamai_ddi.omniddi.dhcp_subnet) to serve DHCP on one.
   - Give O(cidr) to manage a specific subnet, or O(parent_id), O(prefix_length) and O(name) to take the next free

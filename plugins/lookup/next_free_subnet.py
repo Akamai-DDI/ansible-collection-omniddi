@@ -1,12 +1,13 @@
 # -*- coding: utf-8 -*-
-# Copyright (c) 2026 Akamai-DDI. All rights reserved.
+# Copyright (c) 2026 Akamai-DDI
+# SPDX-License-Identifier: MPL-2.0
 
 from __future__ import annotations
 
 DOCUMENTATION = r"""
 name: next_free_subnet
 short_description: Find the next free networks in an OmniDDI container
-version_added: 0.1.0
+version_added: 3.3.0
 description:
   - Returns free networks of a given prefix length inside an IPAM container without reserving them.
   - The networks returned by one call are always distinct and never overlap. To keep one, create it with
