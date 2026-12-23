@@ -207,7 +207,7 @@ git -C "${work}/clone" checkout -q master
 git -C "${work}/clone" tag v0.1.0
 check "plan: existing unsigned tag is refused" plan_unsigned_tag_refused
 git -C "${work}/clone" tag -d v0.1.0 >/dev/null
-git -C "${work}/clone" -c user.signingkey=release-test@example.invalid -c gpg.program=gpg tag -s v0.1.0 -m v0.1.0
+git -C "${work}/clone" -c user.name=test -c user.email=test@example.invalid -c user.signingkey=release-test@example.invalid -c gpg.program=gpg tag -s v0.1.0 -m v0.1.0
 check "plan: existing signed tag is released without creating a new one" plan_signed_tag_reused
 
 new_repo 0.1.0 "(TBD)"
